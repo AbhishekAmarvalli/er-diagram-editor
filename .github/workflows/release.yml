@@ -23,12 +23,19 @@ jobs:
         with:
           script: |
             const tag = process.env.TAG;
+            const repo = `${context.repo.owner}/${context.repo.repo}`;
+            const base = `https://github.com/${repo}/releases/latest/download`;
             const body = [
-              'Installers for **Windows**, **macOS** and **Linux**.',
+              '## Download',
               '',
-              '- **Windows** — NSIS `.exe` setup and a portable `.zip`',
-              '- **macOS** — universal `.dmg` and a zipped `.app`',
-              '- **Linux** — `.AppImage` and `.deb`',
+              '| Platform | Installer | Portable build |',
+              '| --- | --- | --- |',
+              `| **Windows** | [Setup .exe](${base}/ER-Diagram-Studio-Windows-Setup.exe) | [Portable .zip](${base}/ER-Diagram-Studio-Windows-Portable.zip) |`,
+              `| **macOS** | [Universal .dmg](${base}/ER-Diagram-Studio-macOS.dmg) | [Universal .app .zip](${base}/ER-Diagram-Studio-macOS.zip) |`,
+              `| **Linux** | [.deb package](${base}/ER-Diagram-Studio-Linux.deb) | [.AppImage](${base}/ER-Diagram-Studio-Linux.AppImage) |`,
+              '',
+              'These links always resolve to the newest release, so they keep working after the next tag.',
+              'The versioned files at the bottom of this page are the exact build artifacts.',
               '',
               'The builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will ask for confirmation the first time you open the app.',
             ].join('\n');
@@ -142,3 +149,58 @@ jobs:
           ZIP="ER-Diagram-Studio-${GITHUB_REF_NAME}-macOS-universal.app.zip"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
           gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber
+
+  stable-links:
+    name: Publish stable download names
+    needs: [prepare, build]
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download published assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p assets
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir assets \
+            || echo "No assets were published"
+
+      - name: Create stable-named copies
+        run: |
+          set -uo pipefail
+          cd assets
+          copy() {
+            src=$(find . -maxdepth 1 -type f -name "$1" ! -name "$2" | head -n 1)
+            if [ -z "$src" ]; then
+              echo "::warning::No '$1' asset to publish as $2"
+              return 0
+            fi
+            cp "$src" "$2"
+            echo "publish $2 from $src"
+          }
+          copy '*_x64-setup.exe' 'ER-Diagram-Studio-Windows-Setup.exe'
+          copy '*-portable.zip' 'ER-Diagram-Studio-Windows-Portable.zip'
+          copy '*.dmg' 'ER-Diagram-Studio-macOS.dmg'
+          copy '*macOS-universal.app.zip' 'ER-Diagram-Studio-macOS.zip'
+          copy '*.AppImage' 'ER-Diagram-Studio-Linux.AppImage'
+          copy '*.deb' 'ER-Diagram-Studio-Linux.deb'
+
+      - name: Upload stable download names
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          files=(
+            assets/ER-Diagram-Studio-Windows-Setup.exe
+            assets/ER-Diagram-Studio-Windows-Portable.zip
+            assets/ER-Diagram-Studio-macOS.dmg
+            assets/ER-Diagram-Studio-macOS.zip
+            assets/ER-Diagram-Studio-Linux.AppImage
+            assets/ER-Diagram-Studio-Linux.deb
+          )
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No stable-named assets to upload"
+            exit 0
+          fi
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber

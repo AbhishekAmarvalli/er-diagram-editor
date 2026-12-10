@@ -9,18 +9,33 @@ Windows, macOS and Linux.
 
 ![stack](https://img.shields.io/badge/stack-React%2019%20%2B%20React%20Flow%2012%20%2B%20Tauri%202-5b5bd6)
 
-## Install
+## Download
 
-Grab the latest installer from the [Releases](../../releases) page:
+Direct installers, always pointing at the newest release:
 
-| Platform | Artifacts |
-| --- | --- |
-| Windows | `.exe` setup (NSIS) and a portable `.exe` zip |
-| macOS | `.dmg` and a zipped `.app` bundle |
-| Linux | `.AppImage` and `.deb` |
+| Platform | Installer | Portable build |
+| --- | --- | --- |
+| **Windows** | [Setup `.exe`](https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest/download/ER-Diagram-Studio-Windows-Setup.exe) | [Portable `.zip`](https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest/download/ER-Diagram-Studio-Windows-Portable.zip) |
+| **macOS** | [Universal `.dmg`](https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest/download/ER-Diagram-Studio-macOS.dmg) | [Universal `.app.zip`](https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest/download/ER-Diagram-Studio-macOS.zip) |
+| **Linux** | [`.deb` package](https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest/download/ER-Diagram-Studio-Linux.deb) | [`.AppImage`](https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest/download/ER-Diagram-Studio-Linux.AppImage) |
 
-The installers are currently unsigned, so Windows SmartScreen and macOS Gatekeeper will ask for
+Every link resolves to the newest release, so it keeps working after the next version. Older builds
+are on the [releases page](https://github.com/AbhishekAmarvalli/er-diagram-editor/releases).
+
+The builds are currently unsigned, so Windows SmartScreen and macOS Gatekeeper will ask for
 confirmation the first time you open the app.
+
+## Screenshots
+
+![ER Diagram Studio editor in the light theme, showing a Customer / Order / Product diagram](docs/screenshots/editor-light.png)
+
+| Dark theme | Inspector on click |
+| --- | --- |
+| ![The same diagram in the dark theme](docs/screenshots/editor-dark.png) | ![Inspector editing the Customer entity](docs/screenshots/inspector.png) |
+
+| Export MySQL | Projects and recent files |
+| --- | --- |
+| ![Generated MySQL schema preview](docs/screenshots/mysql-export.png) | ![Projects dialog with recent files](docs/screenshots/projects.png) |
 
 ## Run from source
 
