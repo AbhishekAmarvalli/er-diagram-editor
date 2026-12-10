@@ -219,3 +219,7 @@ Actions and attaches the installers to a GitHub Release.
 git tag v1.1.0
 git push origin v1.1.0
 ```
+
+The final `stable-links` job re-publishes each artifact under a version-free name
+(`ER-Diagram-Studio-Windows-Setup.exe`, `ER-Diagram-Studio-macOS.dmg`, …) so the download links at
+the top of this README always resolve to the newest build.
