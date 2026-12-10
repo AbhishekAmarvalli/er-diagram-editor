@@ -102,20 +102,39 @@ function ShapeIcon({ shape }: { shape: ErShape }) {
     );
   }
 
+  if (shape === 'multivaluedAttribute') {
+    return (
+      <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <ellipse cx="16" cy="16" rx="12.5" ry="9" />
+        <ellipse cx="16" cy="16" rx="8" ry="5" />
+      </svg>
+    );
+  }
+
+  if (shape === 'derivedAttribute') {
+    return (
+      <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <ellipse cx="16" cy="16" rx="12.5" ry="9" className="is-dashed" />
+      </svg>
+    );
+  }
+
+  if (shape === 'compositeAttribute') {
+    return (
+      <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <ellipse cx="16" cy="9" rx="8" ry="4.6" />
+        <path d="M12.5 13v5M19.5 13v5" />
+        <ellipse cx="8" cy="24" rx="5.6" ry="3.6" />
+        <ellipse cx="24" cy="24" rx="5.6" ry="3.6" />
+      </svg>
+    );
+  }
+
   return (
     <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
-      {shape === 'multivaluedAttribute' && <ellipse cx="16" cy="16" rx="11.5" ry="9.5" />}
-      <ellipse
-        cx="16"
-        cy="16"
-        rx="13.5"
-        ry="8.5"
-        className={shape === 'derivedAttribute' ? 'er-dashed' : undefined}
-      />
+      <ellipse cx="16" cy="16" rx="13.5" ry="8.5" />
       {shape === 'keyAttribute' && <line x1="10" y1="16" x2="22" y2="16" />}
-      {shape === 'foreignKeyAttribute' && (
-        <path d="M11 16h10m-3-3 3 3-3 3" />
-      )}
+      {shape === 'foreignKeyAttribute' && <path d="M11 16h10m-3-3 3 3-3 3" />}
     </svg>
   );
 }

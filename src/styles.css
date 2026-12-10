@@ -267,6 +267,10 @@ button {
   stroke-linecap: round;
 }
 
+.palette__icon .is-dashed {
+  stroke-dasharray: 4 3;
+}
+
 /* ---------- Canvas ---------- */
 
 .canvas {
