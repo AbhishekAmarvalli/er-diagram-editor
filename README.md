@@ -41,8 +41,8 @@ mix notations.
 - **Entities** – entity, weak entity (double border), associative entity, UML class box with
   attribute and method compartments.
 - **Relationships** – relationship diamond, weak relationship (double diamond), ISA triangle.
-- **Attributes** – plain, key (underlined), multivalued (double ellipse), derived (dashed ellipse),
-  composite.
+- **Attributes** – plain, key (underlined), foreign key (dashed underline), multivalued (double
+  ellipse), derived (dashed ellipse), composite.
 - **Annotations** – sticky notes.
 
 Connectors support eight end symbols: none, arrow, hollow triangle, diamond, and Crow's Foot
@@ -59,15 +59,45 @@ The dots have a 26 px invisible hit area around a 12 px visible dot, so they are
 Dragging from a dot to another dot still works, and the connector snaps to dots within 40 px.
 
 Select a connector to edit its label, end symbols, cardinality labels and dashed style in the
-inspector. Select an element to change its shape, label, stroke color and (for class boxes) its
-attributes and methods.
+inspector. The inspector opens when you **left-click** an element or connector and closes when you
+click empty canvas. Select an element to change its shape, label, stroke color and (for class boxes)
+its attributes and methods.
+
+## Projects, saving and recent files
+
+Each diagram is a project stored locally on your device.
+
+- **Auto-save** – a project is written 350 ms after the last change; the toolbar shows `Saved HH:MM`.
+- **Save now** – the Save button or `Ctrl/Cmd + S` flushes the pending write immediately.
+- **Projects panel** – click the project name in the toolbar to open the recent files list. Projects
+  are sorted by last edit and can be searched.
+- **New / open / rename / duplicate / delete** – all from the projects panel. Deleting the open
+  project switches to the next most recent one; deleting the last project starts a fresh blank file.
+- **Import** – a JSON file is loaded as a new project, so imports never overwrite your current work.
+- Project documents live in `localStorage` under `er-project-v1:<id>` with `er-projects-index-v1`
+  and `er-active-project-v1`; a v1 single document is migrated automatically on first launch.
+
+## Export MySQL
+
+**Export MySQL** builds a MySQL schema from the canvas and shows it in a preview dialog with copy
+and download actions:
+
+- entities, weak entities, associative entities and UML classes become tables;
+- connected attributes become columns, with `name : TYPE` syntax supported (for example
+  `email : VARCHAR(120)`) and type inference when no type is given;
+- key attributes become the primary key, foreign key attributes become `FOREIGN KEY` constraints
+  that resolve to a table with a matching name;
+- a 1:N relationship adds a foreign key to the "many" side, M:N and n-ary relationships become
+  junction tables, relationship attributes go to the table that owns the key;
+- multivalued attributes get their own table, derived attributes are documented but not stored;
+- empty tables get a surrogate `id` primary key, and ISA/generalizations are reported as notes.
 
 ## Editing
 
 - **Undo / redo** – 100-step snapshot history.
-- **Autosave** – the document is saved to `localStorage` (`er-diagram-document-v2`) 300 ms after
-  the last change and restored on reload, including the viewport.
-- **Import / export** – diagrams are plain JSON.
+- **Autosave** – every project is saved to `localStorage` shortly after the last change and
+  restored on reload, including the viewport.
+- **Import / export** – diagrams are plain JSON; MySQL schemas export as `.sql`.
 - **Helper lines** – dragging snaps element edges and centers to nearby elements.
 - **Multi-select** – shift-click or box-select, then duplicate or delete from the bar at the bottom.
 - **Light / dark theme** – persisted as `er-theme`.
@@ -77,6 +107,7 @@ attributes and methods.
 
 | Shortcut | Action |
 | --- | --- |
+| `Ctrl/Cmd + S` | Save now |
 | `Ctrl/Cmd + Z` | Undo |
 | `Ctrl/Cmd + Shift + Z`, `Ctrl/Cmd + Y` | Redo |
 | `Ctrl/Cmd + D` | Duplicate selection |
@@ -131,15 +162,16 @@ attributes and methods.
 ```
 
 `shape` is one of `entity`, `weakEntity`, `associativeEntity`, `relationship`,
-`weakRelationship`, `attribute`, `keyAttribute`, `multivaluedAttribute`, `derivedAttribute`,
-`compositeAttribute`, `isa`, `note`, `class`. Handles are `top`, `right`, `bottom`, `left`.
+`weakRelationship`, `attribute`, `keyAttribute`, `foreignKeyAttribute`, `multivaluedAttribute`,
+`derivedAttribute`, `compositeAttribute`, `isa`, `note`, `class`. Handles are `top`, `right`,
+`bottom`, `left`.
 
 ## Project layout
 
 ```
 src/
   App.tsx                    canvas, drop handling, shortcuts, snapping
-  store.ts                   Zustand document store + history + autosave
+  store.ts                   project store + history + autosave
   templates.ts               palette element templates
   types.ts                   shape/edge/document types
   components/
@@ -147,7 +179,9 @@ src/
     ErEdge.tsx               bezier connector, end symbols, cardinality chips
     Palette.tsx              draggable ER element palette
     Inspector.tsx            element / connector property editor
-    Toolbar.tsx              undo, import/export, fit, theme
+    Toolbar.tsx              save, projects, export, fit, theme
+    ProjectsDialog.tsx       recent files, rename, duplicate, delete
+    SqlDialog.tsx            MySQL schema preview, copy, download
     MultiSelectBar.tsx       bulk actions
     HelperLines.tsx          alignment guides
   utils/
@@ -155,16 +189,18 @@ src/
     document.ts              sanitize + serialize persisted documents
     helperLines.ts           edge/center alignment + snapping math
     ids.ts                   id generators
+    mysql.ts                 ER diagram to MySQL DDL
+    storage.ts               project index + per-project documents
 src-tauri/                   Tauri 2 desktop shell and bundle config
 .github/workflows/release.yml  tag-driven Windows/macOS/Linux installers
 ```
 
 ## Releases
 
-Push a tag such as `v1.0.0` and the `Release` workflow builds all three platforms on GitHub
+Push a tag such as `v1.1.0` and the `Release` workflow builds all three platforms on GitHub
 Actions and attaches the installers to a GitHub Release.
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```

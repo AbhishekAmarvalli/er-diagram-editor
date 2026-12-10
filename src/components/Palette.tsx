@@ -98,6 +98,13 @@ function ShapeIcon({ shape }: { shape: ErShape }) {
             <line x1="7" y1="15" x2="17" y2="15" />
           </>
         );
+      case 'foreignKeyAttribute':
+        return (
+          <>
+            <ellipse cx="12" cy="12" rx="9" ry="6" />
+            <line x1="7" y1="15" x2="17" y2="15" strokeDasharray="2 2" />
+          </>
+        );
       case 'multivaluedAttribute':
         return (
           <>

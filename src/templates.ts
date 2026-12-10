@@ -72,6 +72,13 @@ export const NODE_TEMPLATES: NodeTemplate[] = [
     height: 64,
   },
   {
+    kind: 'foreignKeyAttribute',
+    label: 'Foreign key attribute',
+    group: 'Attributes',
+    width: 168,
+    height: 66,
+  },
+  {
     kind: 'multivaluedAttribute',
     label: 'Multivalued attribute',
     group: 'Attributes',

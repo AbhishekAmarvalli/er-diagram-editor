@@ -1,8 +1,10 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import type { AllEdge, AllNode } from '../types';
 import { useStore } from '../store';
 import { serializeDocument } from '../utils/document';
+import ProjectsDialog from './ProjectsDialog';
+import SqlDialog from './SqlDialog';
 
 type Props = {
   theme: 'light' | 'dark';
@@ -19,20 +21,36 @@ function download(filename: string, content: string, mime: string) {
   URL.revokeObjectURL(url);
 }
 
+function saveLabel(state: 'saved' | 'saving' | 'error', timestamp: number | null): string {
+  if (state === 'saving') return 'Saving…';
+  if (state === 'error') return 'Not saved';
+  if (!timestamp) return 'Saved';
+  const time = new Date(timestamp);
+  return `Saved ${time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 export default function Toolbar({ theme, onToggleTheme }: Props) {
   const nodes = useStore((state) => state.nodes);
   const edges = useStore((state) => state.edges);
   const viewport = useStore((state) => state.viewport);
+  const projects = useStore((state) => state.projects);
+  const activeProjectId = useStore((state) => state.activeProjectId);
+  const saveState = useStore((state) => state.saveState);
+  const lastSavedAt = useStore((state) => state.lastSavedAt);
   const canUndo = useStore((state) => state.past.length > 0);
   const canRedo = useStore((state) => state.future.length > 0);
   const undo = useStore((state) => state.undo);
   const redo = useStore((state) => state.redo);
-  const newDiagram = useStore((state) => state.newDiagram);
-  const duplicateSelection = useStore((state) => state.duplicateSelection);
-  const deleteSelection = useStore((state) => state.deleteSelection);
-  const importDocument = useStore((state) => state.importDocument);
+  const saveNow = useStore((state) => state.saveNow);
+  const importAsProject = useStore((state) => state.importAsProject);
   const { fitView } = useReactFlow<AllNode, AllEdge>();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [showProjects, setShowProjects] = useState(false);
+  const [showSql, setShowSql] = useState(false);
+
+  const currentProject =
+    projects.find((project) => project.id === activeProjectId) ?? projects[0];
 
   const exportJson = () => {
     const document = serializeDocument(nodes, edges, viewport);
@@ -42,16 +60,12 @@ export default function Toolbar({ theme, onToggleTheme }: Props) {
   const handleImport = async (file: File) => {
     try {
       const parsed: unknown = JSON.parse(await file.text());
-      importDocument(parsed);
-      requestAnimationFrame(() => fitView({ padding: 0.25, duration: 300 }));
+      const name = file.name.replace(/\.json$/i, '') || 'Imported diagram';
+      if (!importAsProject(name, parsed)) throw new Error('invalid document');
+      window.setTimeout(() => fitView({ padding: 0.25, duration: 300 }), 150);
     } catch {
       window.alert('That file could not be read as an ER diagram JSON document.');
     }
-  };
-
-  const handleNew = () => {
-    if (nodes.length > 0 && !window.confirm('Clear the canvas and start a new diagram?')) return;
-    newDiagram();
   };
 
   return (
@@ -59,35 +73,56 @@ export default function Toolbar({ theme, onToggleTheme }: Props) {
       <div className="toolbar__brand">
         <span className="toolbar__title">ER Diagram Studio</span>
         <span className="toolbar__stats">
-          {nodes.length} element{nodes.length === 1 ? '' : 's'} · {edges.length} connector
-          {edges.length === 1 ? '' : 's'}
+          <span className="toolbar__counts">
+            {nodes.length} element{nodes.length === 1 ? '' : 's'} · {edges.length} connector
+            {edges.length === 1 ? '' : 's'} ·{' '}
+          </span>
+          <span>{saveLabel(saveState, lastSavedAt)}</span>
         </span>
       </div>
 
-      <div className="toolbar__group">
-        <button type="button" className="button" onClick={handleNew} title="Start a new diagram">
-          New
-        </button>
-        <span className="toolbar__divider" />
-        <button
-          type="button"
-          className="button"
-          onClick={undo}
-          disabled={!canUndo}
-          title="Undo (Ctrl/Cmd+Z)"
-        >
-          ↶ Undo
-        </button>
-        <button
-          type="button"
-          className="button"
-          onClick={redo}
-          disabled={!canRedo}
-          title="Redo (Ctrl/Cmd+Shift+Z)"
-        >
-          ↷ Redo
-        </button>
-      </div>
+      <button
+        type="button"
+        className="project-chip"
+        onClick={() => setShowProjects(true)}
+        title="Open projects and recent files"
+      >
+        <span className="project-chip__name">{currentProject?.name ?? 'Untitled project'}</span>
+        <span className="project-chip__caret" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+
+      <button
+        type="button"
+        className="button"
+        onClick={() => saveNow()}
+        title="Save now (Ctrl/Cmd+S). Your work is also saved automatically."
+      >
+        Save
+      </button>
+
+      <span className="toolbar__divider" />
+      <button
+        type="button"
+        className="button button--icon"
+        onClick={undo}
+        disabled={!canUndo}
+        title="Undo (Ctrl/Cmd+Z)"
+        aria-label="Undo"
+      >
+        ↶
+      </button>
+      <button
+        type="button"
+        className="button button--icon"
+        onClick={redo}
+        disabled={!canRedo}
+        title="Redo (Ctrl/Cmd+Shift+Z)"
+        aria-label="Redo"
+      >
+        ↷
+      </button>
 
       <span className="toolbar__spacer" />
 
@@ -95,28 +130,24 @@ export default function Toolbar({ theme, onToggleTheme }: Props) {
         <button
           type="button"
           className="button"
-          onClick={duplicateSelection}
-          title="Duplicate selection (Ctrl/Cmd+D)"
+          onClick={() => setShowSql(true)}
+          title="Preview and download a MySQL schema for this diagram"
         >
-          Duplicate
+          Export MySQL
         </button>
         <button
           type="button"
           className="button"
-          onClick={deleteSelection}
-          title="Delete selection (Delete)"
+          onClick={exportJson}
+          title="Download the diagram as JSON"
         >
-          Delete
-        </button>
-        <span className="toolbar__divider" />
-        <button type="button" className="button" onClick={exportJson} title="Download the diagram as JSON">
           Export JSON
         </button>
         <button
           type="button"
           className="button"
           onClick={() => fileInputRef.current?.click()}
-          title="Load a diagram from JSON"
+          title="Load a diagram from JSON as a new project"
         >
           Import JSON
         </button>
@@ -150,6 +181,9 @@ export default function Toolbar({ theme, onToggleTheme }: Props) {
           event.target.value = '';
         }}
       />
+
+      {showProjects && <ProjectsDialog onClose={() => setShowProjects(false)} />}
+      {showSql && <SqlDialog onClose={() => setShowSql(false)} />}
     </header>
   );
 }

@@ -16,6 +16,7 @@ const SHAPES: ErShape[] = [
   'weakRelationship',
   'attribute',
   'keyAttribute',
+  'foreignKeyAttribute',
   'multivaluedAttribute',
   'derivedAttribute',
   'compositeAttribute',

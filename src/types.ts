@@ -10,6 +10,7 @@ export type ErShape =
   | 'weakRelationship'
   | 'attribute'
   | 'keyAttribute'
+  | 'foreignKeyAttribute'
   | 'multivaluedAttribute'
   | 'derivedAttribute'
   | 'compositeAttribute'

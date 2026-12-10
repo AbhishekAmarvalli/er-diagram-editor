@@ -15,7 +15,7 @@ const END_OPTIONS: Array<{ value: EdgeEndStyle; label: string }> = [
 
 const COLORS = ['', '#5b5bd6', '#0f766e', '#b45309', '#be123c', '#7c3aed', '#0284c7', '#475569'];
 
-export default function Inspector() {
+export default function Inspector({ open }: { open: boolean }) {
   const nodes = useStore((state) => state.nodes);
   const edges = useStore((state) => state.edges);
 
@@ -23,6 +23,9 @@ export default function Inspector() {
   const selectedEdges = edges.filter((edge) => edge.selected);
   const node = selectedNodes.length === 1 && selectedEdges.length === 0 ? selectedNodes[0] : null;
   const edge = selectedEdges.length === 1 && selectedNodes.length === 0 ? selectedEdges[0] : null;
+
+  // The panel only opens on a left click on an element or connector.
+  if (!open) return null;
 
   return (
     <aside className="inspector">
@@ -45,6 +48,7 @@ export default function Inspector() {
 function NodeInspector({ node }: { node: AllNode }) {
   const updateNodeData = useStore((state) => state.updateNodeData);
   const deleteSelection = useStore((state) => state.deleteSelection);
+  const duplicateSelection = useStore((state) => state.duplicateSelection);
   const isClass = node.data.shape === 'class';
 
   return (
@@ -117,9 +121,18 @@ function NodeInspector({ node }: { node: AllNode }) {
         Click a dot on this element, then click a dot on another element to connect them. Drag
         also works.
       </p>
-      <button type="button" className="button button--danger button--wide" onClick={deleteSelection}>
-        Delete element
-      </button>
+      <div className="inspector__actions">
+        <button type="button" className="button" onClick={duplicateSelection}>
+          Duplicate
+        </button>
+        <button
+          type="button"
+          className="button button--danger"
+          onClick={deleteSelection}
+        >
+          Delete element
+        </button>
+      </div>
     </div>
   );
 }

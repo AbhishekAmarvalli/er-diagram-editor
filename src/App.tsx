@@ -49,15 +49,40 @@ function Editor() {
   const pasteClipboard = useStore((state) => state.pasteClipboard);
   const undo = useStore((state) => state.undo);
   const redo = useStore((state) => state.redo);
+  const saveNow = useStore((state) => state.saveNow);
 
-  const { screenToFlowPosition } = useReactFlow<AllNode, AllEdge>();
+  const { screenToFlowPosition, fitView, setViewport } = useReactFlow<AllNode, AllEdge>();
   const [helper, setHelper] = useState<HelperLinesState>({});
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
   );
 
   const initialViewport = useRef(useStore.getState().viewport).current;
   const initialRestored = useRef(useStore.getState().restoredViewport).current;
+
+  // A viewport saved under a collapsed pane can end up at minZoom; recover it.
+  const degenerateViewport = initialRestored && initialViewport.zoom <= 0.3;
+
+  const selectionCount =
+    nodes.filter((node) => node.selected).length + edges.filter((edge) => edge.selected).length;
+
+  useEffect(() => {
+    if (selectionCount === 0) setInspectorOpen(false);
+  }, [selectionCount]);
+
+  // Fit once the nodes have been measured, so a first run cannot zoom to minZoom.
+  useEffect(() => {
+    if (initialRestored && !degenerateViewport) return;
+    const timer = window.setTimeout(() => {
+      if (degenerateViewport) {
+        void setViewport({ x: 60, y: 60, zoom: 1 }, { duration: 200 });
+      } else {
+        void fitView({ padding: 0.25 });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [degenerateViewport, fitView, setViewport, initialRestored]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -72,6 +97,11 @@ function Editor() {
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
 
+      if (mod && key === 's') {
+        event.preventDefault();
+        saveNow();
+        return;
+      }
       if (mod && key === 'z') {
         event.preventDefault();
         if (event.shiftKey) redo();
@@ -106,7 +136,7 @@ function Editor() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [undo, redo, duplicateSelection, copySelection, pasteClipboard, deleteSelection]);
+  }, [undo, redo, duplicateSelection, copySelection, pasteClipboard, deleteSelection, saveNow]);
 
   // Snap the dragged node to nearby edges/centers of other nodes and surface
   // the matching guide lines. React Flow sends one position change per frame.
@@ -161,7 +191,7 @@ function Editor() {
   );
 
   return (
-    <div className="app">
+    <div className={`app${inspectorOpen ? '' : ' is-inspector-closed'}`}>
       <Toolbar
         theme={theme}
         onToggleTheme={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
@@ -177,11 +207,17 @@ function Editor() {
           onNodesChange={handleNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          onNodeClick={(event) => {
+            const target = event.target as HTMLElement | null;
+            if (target?.closest('.react-flow__handle')) return;
+            setInspectorOpen(true);
+          }}
+          onEdgeClick={() => setInspectorOpen(true)}
+          onPaneClick={() => setInspectorOpen(false)}
           onNodeDragStart={captureHistory}
           onNodeDragStop={() => setHelper({})}
           onViewportChange={onViewportChange}
           defaultViewport={initialViewport}
-          fitView={!initialRestored}
           fitViewOptions={{ padding: 0.25 }}
           minZoom={0.25}
           maxZoom={2}
@@ -234,7 +270,7 @@ function Editor() {
         <MultiSelectBar />
       </main>
 
-      <Inspector />
+      <Inspector open={inspectorOpen} />
     </div>
   );
 }

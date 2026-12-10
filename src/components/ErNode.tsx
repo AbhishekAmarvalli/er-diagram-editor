@@ -74,7 +74,7 @@ function ShapeBody({ data }: { data: ErNodeType['data'] }) {
     );
   }
 
-  if (shape === 'attribute' || shape === 'keyAttribute' || shape === 'multivaluedAttribute' || shape === 'derivedAttribute' || shape === 'compositeAttribute') {
+  if (shape === 'attribute' || shape === 'keyAttribute' || shape === 'foreignKeyAttribute' || shape === 'multivaluedAttribute' || shape === 'derivedAttribute' || shape === 'compositeAttribute') {
     return (
       <>
         <svg className="er-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -91,8 +91,8 @@ function ShapeBody({ data }: { data: ErNodeType['data'] }) {
         </svg>
         <span
           className={`er-label${shape === 'keyAttribute' ? ' er-label--key' : ''}${
-            shape === 'derivedAttribute' ? ' er-label--derived' : ''
-          }`}
+            shape === 'foreignKeyAttribute' ? ' er-label--fk' : ''
+          }${shape === 'derivedAttribute' ? ' er-label--derived' : ''}`}
         >
           {label || 'attribute'}
         </span>

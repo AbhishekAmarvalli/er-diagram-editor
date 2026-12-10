@@ -20,12 +20,24 @@ import { findTemplate } from './templates';
 import { cleanEdges } from './utils/cleanEdges';
 import { sanitizeDocument, serializeDocument } from './utils/document';
 import { newId, newNodeId } from './utils/ids';
+import {
+  clearLegacyDocument,
+  listProjects,
+  readActiveProjectId,
+  readLegacyDocument,
+  readProjectDocument,
+  removeProjectDocument,
+  writeActiveProjectId,
+  writeProjectDocument,
+  writeProjects,
+  type ProjectMeta,
+} from './utils/storage';
 
-const STORAGE_KEY = 'er-diagram-document-v2';
 const HISTORY_LIMIT = 100;
 const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 0, zoom: 1 };
 
 type Doc = { nodes: AllNode[]; edges: AllEdge[] };
+export type SaveState = 'saved' | 'saving' | 'error';
 
 type StoreState = {
   nodes: AllNode[];
@@ -35,6 +47,11 @@ type StoreState = {
   past: Doc[];
   future: Doc[];
   clipboard: Doc | null;
+
+  projects: ProjectMeta[];
+  activeProjectId: string;
+  saveState: SaveState;
+  lastSavedAt: number | null;
 
   onNodesChange: (changes: NodeChange<AllNode>[]) => void;
   onEdgesChange: (changes: EdgeChange<AllEdge>[]) => void;
@@ -53,7 +70,14 @@ type StoreState = {
   undo: () => void;
   redo: () => void;
   newDiagram: () => void;
-  importDocument: (doc: unknown) => void;
+
+  createProject: (name?: string) => void;
+  openProject: (id: string) => void;
+  renameProject: (id: string, name: string) => void;
+  deleteProject: (id: string) => void;
+  duplicateProject: (id: string) => void;
+  importAsProject: (name: string, doc: unknown) => boolean;
+  saveNow: () => void;
 };
 
 const clone = <T,>(value: T): T => structuredClone(value);
@@ -150,26 +174,80 @@ function seedDocument(): Doc {
   return { nodes, edges };
 }
 
-function loadDocument(): { doc: Doc; viewport: Viewport; restored: boolean } {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = sanitizeDocument(JSON.parse(raw));
-      if (parsed) {
-        return {
-          doc: { nodes: parsed.nodes, edges: cleanEdges(parsed.nodes, parsed.edges) },
-          viewport: parsed.viewport ?? DEFAULT_VIEWPORT,
-          restored: Boolean(parsed.viewport),
-        };
-      }
-    }
-  } catch {
-    // Corrupt or unavailable storage falls back to the demo diagram.
+function initWorkspace(): {
+  projects: ProjectMeta[];
+  activeId: string;
+  doc: Doc;
+  viewport: Viewport;
+  restored: boolean;
+} {
+  let projects = listProjects();
+  const now = Date.now();
+
+  if (projects.length === 0) {
+    const legacy = sanitizeDocument(readLegacyDocument());
+    const meta: ProjectMeta = {
+      id: newId('project'),
+      name: legacy ? 'My diagram' : 'Customer orders',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const doc: Doc = legacy
+      ? { nodes: legacy.nodes, edges: cleanEdges(legacy.nodes, legacy.edges) }
+      : seedDocument();
+    const viewport = legacy?.viewport ?? DEFAULT_VIEWPORT;
+
+    projects = [meta];
+    writeProjects(projects);
+    writeActiveProjectId(meta.id);
+    writeProjectDocument(meta.id, serializeDocument(doc.nodes, doc.edges, viewport));
+    if (legacy) clearLegacyDocument();
+
+    return {
+      projects,
+      activeId: meta.id,
+      doc,
+      viewport,
+      restored: Boolean(legacy?.viewport),
+    };
   }
-  return { doc: seedDocument(), viewport: DEFAULT_VIEWPORT, restored: false };
+
+  let activeId = readActiveProjectId();
+  if (!activeId || !projects.some((project) => project.id === activeId)) {
+    activeId = [...projects].sort((a, b) => b.updatedAt - a.updatedAt)[0].id;
+    writeActiveProjectId(activeId);
+  }
+
+  const stored = sanitizeDocument(readProjectDocument(activeId));
+  if (!stored) {
+    const doc = seedDocument();
+    writeProjectDocument(activeId, serializeDocument(doc.nodes, doc.edges, DEFAULT_VIEWPORT));
+    return { projects, activeId, doc, viewport: DEFAULT_VIEWPORT, restored: false };
+  }
+
+  return {
+    projects,
+    activeId,
+    doc: { nodes: stored.nodes, edges: cleanEdges(stored.nodes, stored.edges) },
+    viewport: stored.viewport ?? DEFAULT_VIEWPORT,
+    restored: Boolean(stored.viewport),
+  };
 }
 
-const initial = loadDocument();
+const initial = initWorkspace();
+
+const viewportFor = (stored: DiagramDocument | null): Viewport =>
+  stored?.viewport ?? DEFAULT_VIEWPORT;
+
+const docFor = (stored: DiagramDocument | null): Doc =>
+  stored
+    ? { nodes: stored.nodes, edges: cleanEdges(stored.nodes, stored.edges) }
+    : { nodes: [], edges: [] };
+
+const touchProject = (projects: ProjectMeta[], id: string): ProjectMeta[] =>
+  projects.map((project) =>
+    project.id === id ? { ...project, updatedAt: Date.now() } : project,
+  );
 
 export const useStore = create<StoreState>((set, get) => ({
   nodes: initial.doc.nodes,
@@ -179,6 +257,11 @@ export const useStore = create<StoreState>((set, get) => ({
   past: [],
   future: [],
   clipboard: null,
+
+  projects: initial.projects,
+  activeProjectId: initial.activeId,
+  saveState: 'saved',
+  lastSavedAt: Date.now(),
 
   onNodesChange: (changes) => {
     set((state) => ({ nodes: applyNodeChanges<AllNode>(changes, state.nodes) }));
@@ -408,20 +491,242 @@ export const useStore = create<StoreState>((set, get) => ({
     set((state) => ({ ...pushHistory(state), nodes: [], edges: [] }));
   },
 
-  importDocument: (doc) => {
+  createProject: (name) => {
+    flushSave();
+    const state = get();
+    const taken = new Set(state.projects.map((project) => project.name.toLowerCase()));
+    let finalName = (name ?? '').trim().slice(0, 80);
+    if (!finalName) {
+      let index = state.projects.length + 1;
+      while (taken.has(`untitled project ${index}`)) index += 1;
+      finalName = `Untitled project ${index}`;
+    }
+    const now = Date.now();
+    const meta: ProjectMeta = {
+      id: newId('project'),
+      name: finalName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const projects = [meta, ...state.projects];
+    writeProjectDocument(meta.id, serializeDocument([], [], DEFAULT_VIEWPORT));
+    writeProjects(projects);
+    writeActiveProjectId(meta.id);
+    set({
+      projects,
+      activeProjectId: meta.id,
+      nodes: [],
+      edges: [],
+      viewport: DEFAULT_VIEWPORT,
+      restoredViewport: true,
+      past: [],
+      future: [],
+      clipboard: null,
+      saveState: 'saved',
+      lastSavedAt: now,
+    });
+  },
+
+  openProject: (id) => {
+    const state = get();
+    if (id === state.activeProjectId) return;
+    if (!state.projects.some((project) => project.id === id)) return;
+    flushSave();
+    const latest = get();
+    const stored = sanitizeDocument(readProjectDocument(id));
+    const now = Date.now();
+    const projects = touchProject(latest.projects, id);
+
+    writeProjects(projects);
+    writeActiveProjectId(id);
+    set({
+      projects,
+      activeProjectId: id,
+      ...docFor(stored),
+      viewport: viewportFor(stored),
+      restoredViewport: Boolean(stored?.viewport),
+      past: [],
+      future: [],
+      clipboard: null,
+      saveState: 'saved',
+      lastSavedAt: now,
+    });
+  },
+
+  renameProject: (id, name) => {
+    const finalName = name.trim().slice(0, 80);
+    if (!finalName) return;
+    set((state) => {
+      const projects = state.projects.map((project) =>
+        project.id === id ? { ...project, name: finalName, updatedAt: Date.now() } : project,
+      );
+      writeProjects(projects);
+      return { projects };
+    });
+  },
+
+  deleteProject: (id) => {
+    flushSave();
+    const state = get();
+    const remaining = state.projects.filter((project) => project.id !== id);
+    removeProjectDocument(id);
+
+    if (remaining.length === 0) {
+      const now = Date.now();
+      const meta: ProjectMeta = {
+        id: newId('project'),
+        name: 'Untitled project',
+        createdAt: now,
+        updatedAt: now,
+      };
+      writeProjects([meta]);
+      writeActiveProjectId(meta.id);
+      writeProjectDocument(meta.id, serializeDocument([], [], DEFAULT_VIEWPORT));
+      set({
+        projects: [meta],
+        activeProjectId: meta.id,
+        nodes: [],
+        edges: [],
+        viewport: DEFAULT_VIEWPORT,
+        restoredViewport: true,
+        past: [],
+        future: [],
+        clipboard: null,
+        saveState: 'saved',
+        lastSavedAt: now,
+      });
+      return;
+    }
+
+    if (state.activeProjectId !== id) {
+      writeProjects(remaining);
+      set({ projects: remaining });
+      return;
+    }
+
+    const next = [...remaining].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    const stored = sanitizeDocument(readProjectDocument(next.id));
+    const now = Date.now();
+    const projects = touchProject(remaining, next.id);
+    writeProjects(projects);
+    writeActiveProjectId(next.id);
+    set({
+      projects,
+      activeProjectId: next.id,
+      ...docFor(stored),
+      viewport: viewportFor(stored),
+      restoredViewport: Boolean(stored?.viewport),
+      past: [],
+      future: [],
+      clipboard: null,
+      saveState: 'saved',
+      lastSavedAt: now,
+    });
+  },
+
+  duplicateProject: (id) => {
+    flushSave();
+    const state = get();
+    const source = state.projects.find((project) => project.id === id);
+    if (!source) return;
+    const stored = readProjectDocument(id);
+    const now = Date.now();
+    const copy: ProjectMeta = {
+      id: newId('project'),
+      name: `${source.name} copy`.slice(0, 80),
+      createdAt: now,
+      updatedAt: now,
+    };
+    writeProjectDocument(copy.id, stored ?? serializeDocument([], [], DEFAULT_VIEWPORT));
+    const projects = [copy, ...state.projects];
+    writeProjects(projects);
+    writeActiveProjectId(copy.id);
+    set({
+      projects,
+      activeProjectId: copy.id,
+      ...docFor(stored),
+      viewport: viewportFor(stored),
+      restoredViewport: Boolean(stored?.viewport),
+      past: [],
+      future: [],
+      clipboard: null,
+      saveState: 'saved',
+      lastSavedAt: now,
+    });
+  },
+
+  importAsProject: (name, doc) => {
     const parsed = sanitizeDocument(doc);
-    if (!parsed) return;
-    set((state) => ({
-      ...pushHistory(state),
-      nodes: parsed.nodes,
-      edges: cleanEdges(parsed.nodes, parsed.edges),
-      viewport: parsed.viewport ?? state.viewport,
+    if (!parsed) return false;
+    flushSave();
+    const state = get();
+    const now = Date.now();
+    const trimmed = name.trim().slice(0, 80) || 'Imported diagram';
+    const taken = new Set(state.projects.map((project) => project.name.toLowerCase()));
+    let finalName = trimmed;
+    let suffix = 2;
+    while (taken.has(finalName.toLowerCase())) finalName = `${trimmed} ${suffix++}`.slice(0, 80);
+
+    const meta: ProjectMeta = {
+      id: newId('project'),
+      name: finalName,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nodes = parsed.nodes;
+    const edges = cleanEdges(nodes, parsed.edges);
+    const viewport = viewportFor(parsed);
+
+    writeProjectDocument(meta.id, serializeDocument(nodes, edges, viewport));
+    const projects = [meta, ...state.projects];
+    writeProjects(projects);
+    writeActiveProjectId(meta.id);
+    set({
+      projects,
+      activeProjectId: meta.id,
+      nodes,
+      edges,
+      viewport,
       restoredViewport: Boolean(parsed.viewport),
-    }));
+      past: [],
+      future: [],
+      clipboard: null,
+      saveState: 'saved',
+      lastSavedAt: now,
+    });
+    return true;
+  },
+
+  saveNow: () => {
+    flushSave();
   },
 }));
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+function flushSave(): void {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+  }
+  const state = useStore.getState();
+  if (!state.activeProjectId) return;
+  try {
+    writeProjectDocument(
+      state.activeProjectId,
+      serializeDocument(state.nodes, state.edges, state.viewport),
+    );
+    const projects = touchProject(state.projects, state.activeProjectId);
+    writeProjects(projects);
+    useStore.setState({
+      projects,
+      saveState: 'saved',
+      lastSavedAt: Date.now(),
+    });
+  } catch {
+    useStore.setState({ saveState: 'error' });
+  }
+}
 
 useStore.subscribe((state, previous) => {
   if (
@@ -431,18 +736,14 @@ useStore.subscribe((state, previous) => {
   ) {
     return;
   }
+  if (state.saveState !== 'saving') useStore.setState({ saveState: 'saving' });
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      const current = useStore.getState();
-      const document: DiagramDocument = serializeDocument(
-        current.nodes,
-        current.edges,
-        current.viewport,
-      );
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(document));
-    } catch {
-      // Storage can be full or blocked; the in-memory document stays usable.
-    }
-  }, 300);
+  saveTimer = setTimeout(flushSave, 350);
 });
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => flushSave());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushSave();
+  });
+}
