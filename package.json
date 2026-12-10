@@ -10,7 +10,7 @@
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
-    "icons": "tauri icon app-icon.svg"
+    "icons": "tauri icon docs/branding/app-icon.png"
   },
   "dependencies": {
     "@xyflow/react": "^12.3.6",

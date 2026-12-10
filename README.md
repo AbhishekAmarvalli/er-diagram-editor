@@ -1,14 +1,25 @@
-# ER Diagram Studio
+<p align="center">
+  <img src="docs/branding/app-icon.png" width="128" height="128" alt="ER Diagram Studio app icon: a snow leopard resting on a tree branch on a navy dotted tile">
+</p>
 
-A free-form entity–relationship diagram editor for the desktop and the browser. Build conceptual
-ER diagrams with Chen shapes, Crow's Foot cardinalities and UML class boxes — all on one canvas —
-then check the model, read it as a logical schema, and export MySQL DDL.
+<h1 align="center">ER Diagram Studio</h1>
 
-Built with React 19, TypeScript, Vite, `@xyflow/react` and Zustand, packaged with Tauri 2 for
-Windows, macOS and Linux.
+<p align="center">
+  A free-form entity–relationship diagram editor for the desktop and the browser. Build conceptual
+  ER diagrams with Chen shapes, Crow's Foot cardinalities and UML class boxes — all on one canvas —
+  then check the model, read it as a logical schema, and export MySQL DDL.
+</p>
 
-![stack](https://img.shields.io/badge/stack-React%2019%20%2B%20React%20Flow%2012%20%2B%20Tauri%202-5b5bd6)
-![version](https://img.shields.io/badge/version-1.2.0-0d9488)
+<p align="center">
+  Built with React 19, TypeScript, Vite, <code>@xyflow/react</code> and Zustand, packaged with Tauri 2
+  for Windows, macOS and Linux.
+</p>
+
+<p align="center">
+  <a href="https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest"><img alt="latest release" src="https://img.shields.io/github/v/release/AbhishekAmarvalli/er-diagram-editor?color=0d9488"></a>
+  <img alt="stack" src="https://img.shields.io/badge/stack-React%2019%20%2B%20React%20Flow%2012%20%2B%20Tauri%202-5b5bd6">
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-1b1b22">
+</p>
 
 ## Download
 
@@ -51,8 +62,8 @@ On Linux, `chmod +x` the AppImage and run it.
   **File** menu and analysis tools in a **Tools** menu, both in the top toolbar.
 - **Drag and drop works in the desktop app** — the native drag handler that swallowed HTML5 drops is
   disabled, so shapes can be dragged from the palette onto the canvas again.
-- **New logo** — a teal-to-indigo rounded tile with a table–relationship–table mark, used for the
-  toolbar, window and every platform icon.
+- **New logo** — a snow leopard resting on a branch, drawn on a navy dotted tile, used for the
+  toolbar, window title bar, favicon and every platform icon.
 - **Diagram checks** — a validation pass that reports missing keys, dangling attributes, duplicate
   columns, bad foreign-key targets and unmapped inheritance, and states exactly what is *not* checked.
 - **Logical schema view** — a read-only relational preview with tables, primary keys and foreign-key
@@ -97,7 +108,7 @@ npm run dev            # browser at http://localhost:5173
 npm run build          # type-check + production bundle in dist/
 npm run desktop:dev    # native window via Tauri (needs Rust)
 npm run desktop:build  # native installers for the current OS
-npm run icons          # regenerate every icon from app-icon.svg
+npm run icons          # regenerate every icon from docs/branding/app-icon.png
 ```
 
 ## Interface
@@ -379,9 +390,18 @@ src/
     storage.ts               project index + per-project documents
     validate.ts              structural diagram checks
 src-tauri/                   Tauri 2 desktop shell and bundle config
-app-icon.svg                 icon source for `npm run icons`
+docs/branding/                app icon source + GitHub social preview
 .github/workflows/release.yml  tag-driven Windows/macOS/Linux installers
 ```
+
+## Branding
+
+- `docs/branding/app-icon.png` — 1024 × 1024 source for every platform icon. Run `npm run icons`
+  after changing it.
+- `docs/branding/social-preview.png` — 1280 × 640 card for the repository page. Upload it under
+  **Settings → General → Social preview** to use it as the GitHub link preview.
+- `public/app-icon-96.png` — small mark used by the toolbar and the browser favicon.
+- `src-tauri/icons/` — generated Windows, macOS and Linux icons; do not edit by hand.
 
 ## Releases
 
