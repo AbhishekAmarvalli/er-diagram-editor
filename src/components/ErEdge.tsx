@@ -7,6 +7,7 @@ import {
   type EdgeProps,
 } from '@xyflow/react';
 import type { EdgeEndStyle, ErEdge as ErEdgeType } from '../types';
+import { cardToText, edgeCardinality } from '../utils/cardinality';
 
 const INTO: Record<Position, [number, number]> = {
   [Position.Left]: [1, 0],
@@ -88,6 +89,13 @@ function ErEdgeComponent({
   const sourceMarker = { x: sourceX + ux * markerGap, y: sourceY + uy * markerGap };
   const targetMarker = { x: targetX - ux * markerGap, y: targetY - uy * markerGap };
 
+  const sourceCard = edgeCardinality(data, 'source');
+  const targetCard = edgeCardinality(data, 'target');
+  const sourceText =
+    data?.sourceCardinality?.trim() || (sourceCard ? cardToText(sourceCard) : '');
+  const targetText =
+    data?.targetCardinality?.trim() || (targetCard ? cardToText(targetCard) : '');
+
   return (
     <>
       <BaseEdge
@@ -112,20 +120,20 @@ function ErEdgeComponent({
       />
 
       <EdgeLabelRenderer>
-        {data?.sourceCardinality ? (
+        {sourceText ? (
           <div
             className={`edge-cardinality${selected ? ' is-selected' : ''}`}
             style={{ transform: `translate(-50%, -50%) translate(${sourceLabel.x}px, ${sourceLabel.y}px)` }}
           >
-            {data.sourceCardinality}
+            {sourceText}
           </div>
         ) : null}
-        {data?.targetCardinality ? (
+        {targetText ? (
           <div
             className={`edge-cardinality${selected ? ' is-selected' : ''}`}
             style={{ transform: `translate(-50%, -50%) translate(${targetLabel.x}px, ${targetLabel.y}px)` }}
           >
-            {data.targetCardinality}
+            {targetText}
           </div>
         ) : null}
         {data?.label ? (

@@ -1,10 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <rect width="1024" height="1024" rx="224" fill="#4f46e5"/>
-  <g fill="none" stroke="#ffffff" stroke-width="22" stroke-linejoin="round" stroke-linecap="round">
-    <ellipse cx="310" cy="232" rx="104" ry="62"/>
-    <line x1="310" y1="300" x2="310" y2="380"/>
-    <rect x="140" y="380" width="340" height="200" rx="28"/>
-    <line x1="480" y1="480" x2="592" y2="480"/>
-    <path d="M700 366 L814 480 L700 594 L586 480 Z"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d9488"/>
+      <stop offset="0.55" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#312e81"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#0b1020" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" rx="228" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="228" fill="url(#gloss)"/>
+
+  <g filter="url(#soft)" stroke="#ffffff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <line x1="362" y1="512" x2="382" y2="512"/>
+    <line x1="642" y1="512" x2="662" y2="512"/>
+
+    <rect x="110" y="382" width="252" height="260" rx="42" fill="#ffffff" fill-opacity="0.16"/>
+    <line x1="110" y1="470" x2="362" y2="470"/>
+    <line x1="154" y1="528" x2="282" y2="528"/>
+    <line x1="154" y1="584" x2="254" y2="584"/>
+
+    <path d="M512 382 L642 512 L512 642 L382 512 Z" fill="#ffffff" fill-opacity="0.22"/>
+
+    <rect x="662" y="382" width="252" height="260" rx="42" fill="#ffffff" fill-opacity="0.16"/>
+    <line x1="662" y1="470" x2="914" y2="470"/>
+    <line x1="706" y1="528" x2="834" y2="528"/>
+    <line x1="706" y1="584" x2="806" y2="584"/>
   </g>
 </svg>

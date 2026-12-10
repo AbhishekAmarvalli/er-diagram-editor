@@ -19,10 +19,6 @@ export default function Palette() {
   return (
     <aside className="palette">
       <div className="palette__section-title">ER elements</div>
-      <p className="palette__hint">
-        Drag onto the canvas, or click to drop it in the middle. To connect, click a dot on one
-        element and then click a dot on another. Chen, Crow&apos;s Foot and UML shapes can be mixed.
-      </p>
 
       {TEMPLATE_GROUPS.map((group) => (
         <section className="palette__group" key={group}>
@@ -52,91 +48,74 @@ export default function Palette() {
 }
 
 function ShapeIcon({ shape }: { shape: ErShape }) {
-  const body = (() => {
-    switch (shape) {
-      case 'entity':
-        return <rect x="4" y="6" width="16" height="12" rx="1.5" />;
-      case 'weakEntity':
-        return (
-          <>
-            <rect x="3" y="5" width="18" height="14" rx="1.5" />
-            <rect x="5" y="7" width="14" height="10" rx="1" />
-          </>
-        );
-      case 'associativeEntity':
-        return (
-          <>
-            <rect x="3" y="5" width="18" height="14" rx="1.5" />
-            <path d="M12 7.5 L16 12 L12 16.5 L8 12 Z" />
-          </>
-        );
-      case 'class':
-        return (
-          <>
-            <rect x="4" y="4" width="16" height="16" rx="1" />
-            <line x1="4" y1="9" x2="20" y2="9" />
-            <line x1="4" y1="15" x2="20" y2="15" />
-          </>
-        );
-      case 'relationship':
-        return <path d="M12 3 L21 12 L12 21 L3 12 Z" />;
-      case 'weakRelationship':
-        return (
-          <>
-            <path d="M12 2 L22 12 L12 22 L2 12 Z" />
-            <path d="M12 6 L18 12 L12 18 L6 12 Z" />
-          </>
-        );
-      case 'isa':
-        return <path d="M12 4 L21 19 L3 19 Z" />;
-      case 'attribute':
-        return <ellipse cx="12" cy="12" rx="9" ry="6" />;
-      case 'keyAttribute':
-        return (
-          <>
-            <ellipse cx="12" cy="12" rx="9" ry="6" />
-            <line x1="7" y1="15" x2="17" y2="15" />
-          </>
-        );
-      case 'foreignKeyAttribute':
-        return (
-          <>
-            <ellipse cx="12" cy="12" rx="9" ry="6" />
-            <line x1="7" y1="15" x2="17" y2="15" strokeDasharray="2 2" />
-          </>
-        );
-      case 'multivaluedAttribute':
-        return (
-          <>
-            <ellipse cx="12" cy="12" rx="9" ry="6" />
-            <ellipse cx="12" cy="12" rx="7" ry="4" />
-          </>
-        );
-      case 'derivedAttribute':
-        return <ellipse cx="12" cy="12" rx="9" ry="6" strokeDasharray="3 2.5" />;
-      case 'compositeAttribute':
-        return (
-          <>
-            <ellipse cx="12" cy="9" rx="7" ry="4" />
-            <line x1="12" y1="13" x2="12" y2="17" />
-            <line x1="7" y1="17" x2="17" y2="17" />
-          </>
-        );
-      case 'note':
-        return (
-          <>
-            <path d="M5 4 H16 L20 8 V20 H5 Z" />
-            <path d="M16 4 V8 H20" />
-          </>
-        );
-      default:
-        return <rect x="4" y="6" width="16" height="12" rx="2" />;
-    }
-  })();
+  if (shape === 'entity' || shape === 'weakEntity') {
+    return (
+      <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="4" y="8" width="24" height="16" rx="2.5" />
+        {shape === 'weakEntity' && <rect x="7" y="11" width="18" height="10" rx="1.5" />}
+      </svg>
+    );
+  }
+
+  if (shape === 'associativeEntity') {
+    return (
+      <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="3.5" y="6" width="25" height="20" rx="2.5" />
+        <path d="M16 10.5 21.5 16 16 21.5 10.5 16Z" />
+      </svg>
+    );
+  }
+
+  if (shape === 'relationship' || shape === 'weakRelationship') {
+    return (
+      <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 5 27 16 16 27 5 16Z" />
+        {shape === 'weakRelationship' && <path d="M16 10.5 21.5 16 16 21.5 10.5 16Z" />}
+      </svg>
+    );
+  }
+
+  if (shape === 'isa') {
+    return (
+      <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 5 28 25H4Z" />
+      </svg>
+    );
+  }
+
+  if (shape === 'class') {
+    return (
+      <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="4" y="5" width="24" height="22" rx="2.5" />
+        <line x1="4" y1="12" x2="28" y2="12" />
+        <line x1="4" y1="20" x2="28" y2="20" />
+      </svg>
+    );
+  }
+
+  if (shape === 'note') {
+    return (
+      <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 5h14l6 6v16H6Z" />
+        <path d="M20 5v6h6" />
+      </svg>
+    );
+  }
 
   return (
-    <svg className="palette__icon" viewBox="0 0 24 24" aria-hidden="true">
-      {body}
+    <svg className="palette__icon" viewBox="0 0 32 32" aria-hidden="true">
+      {shape === 'multivaluedAttribute' && <ellipse cx="16" cy="16" rx="11.5" ry="9.5" />}
+      <ellipse
+        cx="16"
+        cy="16"
+        rx="13.5"
+        ry="8.5"
+        className={shape === 'derivedAttribute' ? 'er-dashed' : undefined}
+      />
+      {shape === 'keyAttribute' && <line x1="10" y1="16" x2="22" y2="16" />}
+      {shape === 'foreignKeyAttribute' && (
+        <path d="M11 16h10m-3-3 3 3-3 3" />
+      )}
     </svg>
   );
 }

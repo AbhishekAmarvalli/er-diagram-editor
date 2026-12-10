@@ -1,6 +1,12 @@
 import { useStore } from '../store';
 import { NODE_TEMPLATES } from '../templates';
 import type { AllEdge, AllNode, EdgeEndStyle, ErShape } from '../types';
+import {
+  CARDINALITY_OPTIONS,
+  cardToOptionValue,
+  edgeCardinality,
+  type EdgeEnd,
+} from '../utils/cardinality';
 
 const END_OPTIONS: Array<{ value: EdgeEndStyle; label: string }> = [
   { value: 'none', label: 'None' },
@@ -12,6 +18,17 @@ const END_OPTIONS: Array<{ value: EdgeEndStyle; label: string }> = [
   { value: 'triangle', label: 'Hollow triangle' },
   { value: 'diamond', label: 'Diamond' },
 ];
+
+const ATTRIBUTE_SHAPES: ErShape[] = [
+  'attribute',
+  'keyAttribute',
+  'foreignKeyAttribute',
+  'multivaluedAttribute',
+  'derivedAttribute',
+  'compositeAttribute',
+];
+
+const ENTITY_SHAPES: ErShape[] = ['entity', 'weakEntity', 'associativeEntity', 'class'];
 
 const COLORS = ['', '#5b5bd6', '#0f766e', '#b45309', '#be123c', '#7c3aed', '#0284c7', '#475569'];
 
@@ -46,10 +63,31 @@ export default function Inspector({ open }: { open: boolean }) {
 }
 
 function NodeInspector({ node }: { node: AllNode }) {
+  const nodes = useStore((state) => state.nodes);
+  const edges = useStore((state) => state.edges);
   const updateNodeData = useStore((state) => state.updateNodeData);
   const deleteSelection = useStore((state) => state.deleteSelection);
   const duplicateSelection = useStore((state) => state.duplicateSelection);
   const isClass = node.data.shape === 'class';
+  const isAttribute = ATTRIBUTE_SHAPES.includes(node.data.shape);
+  const isForeignKey = node.data.shape === 'foreignKeyAttribute';
+
+  const referenceOptions = (() => {
+    const options = new Set<string>();
+    for (const entity of nodes) {
+      if (!ENTITY_SHAPES.includes(entity.data.shape)) continue;
+      options.add(`${entity.data.label}.id`);
+      for (const edge of edges) {
+        const otherId = edge.source === entity.id ? edge.target : edge.source;
+        if (edge.source !== entity.id && edge.target !== entity.id) continue;
+        const other = nodes.find((item) => item.id === otherId);
+        if (other && ATTRIBUTE_SHAPES.includes(other.data.shape)) {
+          options.add(`${entity.data.label}.${other.data.label}`);
+        }
+      }
+    }
+    return [...options].sort();
+  })();
 
   return (
     <div className="inspector__body">
@@ -81,7 +119,7 @@ function NodeInspector({ node }: { node: AllNode }) {
       {isClass && (
         <>
           <label className="field">
-            <span>Attributes (one per line)</span>
+            <span>Attributes (one per line, name : TYPE)</span>
             <textarea
               rows={4}
               spellCheck={false}
@@ -98,6 +136,82 @@ function NodeInspector({ node }: { node: AllNode }) {
               onChange={(event) => updateNodeData(node.id, { methods: event.target.value })}
             />
           </label>
+        </>
+      )}
+
+      {isAttribute && (
+        <>
+          <label className="field">
+            <span>Column type</span>
+            <input
+              value={node.data.columnType ?? ''}
+              spellCheck={false}
+              list="mysql-type-options"
+              placeholder="e.g. VARCHAR(80), INT, DECIMAL(10,2)"
+              onChange={(event) => updateNodeData(node.id, { columnType: event.target.value })}
+            />
+          </label>
+          <datalist id="mysql-type-options">
+            {[
+              'INT',
+              'BIGINT',
+              'VARCHAR(255)',
+              'VARCHAR(120)',
+              'CHAR(36)',
+              'TEXT',
+              'DECIMAL(10,2)',
+              'BOOLEAN',
+              'DATE',
+              'DATETIME',
+              'TIMESTAMP',
+              'JSON',
+            ].map((type) => (
+              <option key={type} value={type} />
+            ))}
+          </datalist>
+
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={node.data.notNull === true}
+              onChange={(event) => updateNodeData(node.id, { notNull: event.target.checked })}
+            />
+            <span>NOT NULL</span>
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={node.data.autoIncrement === true}
+              onChange={(event) =>
+                updateNodeData(node.id, { autoIncrement: event.target.checked })
+              }
+            />
+            <span>Auto increment</span>
+          </label>
+
+          {(isForeignKey || node.data.references) && (
+            <label className="field">
+              <span>References (table.column)</span>
+              <input
+                value={node.data.references ?? ''}
+                spellCheck={false}
+                list="fk-reference-options"
+                placeholder="e.g. customers.id"
+                onChange={(event) => updateNodeData(node.id, { references: event.target.value })}
+              />
+              <datalist id="fk-reference-options">
+                {referenceOptions.map((option) => (
+                  <option key={option} value={option} />
+                ))}
+              </datalist>
+            </label>
+          )}
+          {isForeignKey && (
+            <p className="inspector__hint">
+              An explicit reference is used instead of guessing from the column name. Leave it
+              blank to let the exporter infer a target.
+            </p>
+          )}
         </>
       )}
 
@@ -176,12 +290,19 @@ function EdgeInspector({ edge }: { edge: AllEdge }) {
           </option>
         ))}
       </select>
-      <input
-        value={edge.data?.sourceCardinality ?? ''}
-        spellCheck={false}
-        placeholder="1, N, M, 0..1, 0..N"
-        onChange={(event) => updateEdgeData(edge.id, { sourceCardinality: event.target.value })}
-      />
+      <select
+        aria-label="Source cardinality"
+        value={cardToOptionValue(edgeCardinality(edge.data, 'source'))}
+        onChange={(event) =>
+          updateEdgeData(edge.id, { sourceCardinality: event.target.value })
+        }
+      >
+        {CARDINALITY_OPTIONS.map((option) => (
+          <option key={option.value || 'unset'} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
 
       <div className="inspector__section-title">Target end</div>
       <select
@@ -196,12 +317,24 @@ function EdgeInspector({ edge }: { edge: AllEdge }) {
           </option>
         ))}
       </select>
-      <input
-        value={edge.data?.targetCardinality ?? ''}
-        spellCheck={false}
-        placeholder="1, N, M, 0..1, 0..N"
-        onChange={(event) => updateEdgeData(edge.id, { targetCardinality: event.target.value })}
-      />
+      <select
+        aria-label="Target cardinality"
+        value={cardToOptionValue(edgeCardinality(edge.data, 'target'))}
+        onChange={(event) =>
+          updateEdgeData(edge.id, { targetCardinality: event.target.value })
+        }
+      >
+        {CARDINALITY_OPTIONS.map((option) => (
+          <option key={option.value || 'unset'} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+
+      <p className="inspector__hint">
+        Cardinality drives the generated schema. The end style is the visual crow&apos;s-foot
+        notation; it is used as a fallback when cardinality is not set.
+      </p>
 
       <label className="check">
         <input

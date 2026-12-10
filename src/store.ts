@@ -20,6 +20,7 @@ import { findTemplate } from './templates';
 import { cleanEdges } from './utils/cleanEdges';
 import { sanitizeDocument, serializeDocument } from './utils/document';
 import { newId, newNodeId } from './utils/ids';
+import { layoutDiagram } from './utils/layout';
 import {
   clearLegacyDocument,
   listProjects,
@@ -35,6 +36,16 @@ import {
 
 const HISTORY_LIMIT = 100;
 const DEFAULT_VIEWPORT: Viewport = { x: 0, y: 0, zoom: 1 };
+const TYPING_WINDOW = 900;
+const TEXT_FIELDS = new Set<keyof ErNodeData>([
+  'label',
+  'attributes',
+  'methods',
+  'columnType',
+  'references',
+]);
+let typingTarget: string | null = null;
+let typingAt = 0;
 
 type Doc = { nodes: AllNode[]; edges: AllEdge[] };
 export type SaveState = 'saved' | 'saving' | 'error';
@@ -61,6 +72,8 @@ type StoreState = {
   addNode: (shape: ErShape, position: { x: number; y: number }) => string;
   updateNodeData: (id: string, patch: Partial<ErNodeData>) => void;
   updateEdgeData: (id: string, patch: Partial<ErEdgeData>) => void;
+  selectOnly: (nodeIds: string[], edgeIds?: string[]) => void;
+  applyLayout: () => void;
 
   captureHistory: () => void;
   deleteSelection: () => void;
@@ -342,8 +355,16 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   updateNodeData: (id, patch) => {
+    const keys = Object.keys(patch) as Array<keyof ErNodeData>;
+    const isText = keys.length > 0 && keys.every((key) => TEXT_FIELDS.has(key));
+    const now = Date.now();
+    const coalesce = isText && typingTarget === id && now - typingAt < TYPING_WINDOW;
+    if (isText) {
+      typingTarget = id;
+      typingAt = now;
+    }
     set((state) => ({
-      ...pushHistory(state),
+      ...(coalesce ? {} : pushHistory(state)),
       nodes: state.nodes.map((node) =>
         node.id === id ? { ...node, data: { ...node.data, ...patch } } : node,
       ),
@@ -357,6 +378,29 @@ export const useStore = create<StoreState>((set, get) => ({
         edge.id === id ? { ...edge, data: { ...edge.data, ...patch } } : edge,
       ),
     }));
+  },
+
+  selectOnly: (nodeIds, edgeIds = []) => {
+    const nodeSet = new Set(nodeIds);
+    const edgeSet = new Set(edgeIds);
+    set((state) => ({
+      nodes: state.nodes.map((node) => ({ ...node, selected: nodeSet.has(node.id) })),
+      edges: state.edges.map((edge) => ({ ...edge, selected: edgeSet.has(edge.id) })),
+    }));
+  },
+
+  applyLayout: () => {
+    set((state) => {
+      if (state.nodes.length === 0) return {};
+      const positions = layoutDiagram(state.nodes, state.edges);
+      return {
+        ...pushHistory(state),
+        nodes: state.nodes.map((node) => {
+          const position = positions.get(node.id);
+          return position ? { ...node, position } : node;
+        }),
+      };
+    });
   },
 
   captureHistory: () => {

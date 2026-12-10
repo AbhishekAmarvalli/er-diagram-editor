@@ -79,6 +79,14 @@ export function sanitizeDocument(input: unknown): DiagramDocument | null {
     if (typeof data?.color === 'string' && data.color) node.data.color = data.color;
     if (typeof data?.attributes === 'string') node.data.attributes = data.attributes;
     if (typeof data?.methods === 'string') node.data.methods = data.methods;
+    if (typeof data?.columnType === 'string' && data.columnType.trim()) {
+      node.data.columnType = data.columnType.trim();
+    }
+    if (typeof data?.references === 'string' && data.references.trim()) {
+      node.data.references = data.references.trim();
+    }
+    if (typeof data?.notNull === 'boolean') node.data.notNull = data.notNull;
+    if (data?.autoIncrement === true) node.data.autoIncrement = true;
     nodes.push(node);
   }
 
@@ -135,6 +143,10 @@ export function serializeDocument(nodes: AllNode[], edges: AllEdge[], viewport?:
       if (node.data.color) data.color = node.data.color;
       if (node.data.attributes) data.attributes = node.data.attributes;
       if (node.data.methods) data.methods = node.data.methods;
+      if (node.data.columnType) data.columnType = node.data.columnType;
+      if (node.data.references) data.references = node.data.references;
+      if (node.data.notNull !== undefined) data.notNull = node.data.notNull;
+      if (node.data.autoIncrement) data.autoIncrement = node.data.autoIncrement;
       return {
         id: node.id,
         type: 'erNode',

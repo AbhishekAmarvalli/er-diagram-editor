@@ -8,12 +8,14 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  type Connection,
   type NodeTypes,
   type EdgeTypes,
   type OnNodesChange,
 } from '@xyflow/react';
 import type { AllEdge, AllNode, ErShape } from './types';
 import { useStore } from './store';
+import { useUi } from './ui';
 import ErNode from './components/ErNode';
 import ErEdge from './components/ErEdge';
 import Palette from './components/Palette';
@@ -21,10 +23,50 @@ import Inspector from './components/Inspector';
 import Toolbar from './components/Toolbar';
 import MultiSelectBar from './components/MultiSelectBar';
 import HelperLines from './components/HelperLines';
+import Dialogs from './components/Dialogs';
 import { computeSnap, type HelperLinesState } from './utils/helperLines';
 
 const nodeTypes = { erNode: ErNode } as NodeTypes;
 const edgeTypes = { erEdge: ErEdge } as EdgeTypes;
+
+const ENTITY_SHAPES = new Set<ErShape>([
+  'entity',
+  'weakEntity',
+  'associativeEntity',
+  'class',
+]);
+const RELATIONSHIP_SHAPES = new Set<ErShape>([
+  'relationship',
+  'weakRelationship',
+  'isa',
+]);
+const ATTRIBUTE_SHAPES = new Set<ErShape>([
+  'attribute',
+  'keyAttribute',
+  'foreignKeyAttribute',
+  'multivaluedAttribute',
+  'derivedAttribute',
+  'compositeAttribute',
+]);
+
+/** Reject connections that cannot mean anything in an ER model. */
+function canConnect(source: ErShape, target: ErShape): boolean {
+  if (ENTITY_SHAPES.has(source) && ENTITY_SHAPES.has(target)) return true;
+  if (ENTITY_SHAPES.has(source) && ATTRIBUTE_SHAPES.has(target)) return true;
+  if (ATTRIBUTE_SHAPES.has(source) && ENTITY_SHAPES.has(target)) return true;
+  if (ENTITY_SHAPES.has(source) && RELATIONSHIP_SHAPES.has(target)) return true;
+  if (RELATIONSHIP_SHAPES.has(source) && ENTITY_SHAPES.has(target)) return true;
+  if (RELATIONSHIP_SHAPES.has(source) && ATTRIBUTE_SHAPES.has(target)) return true;
+  if (ATTRIBUTE_SHAPES.has(source) && RELATIONSHIP_SHAPES.has(target)) return true;
+  if (
+    ATTRIBUTE_SHAPES.has(source) &&
+    ATTRIBUTE_SHAPES.has(target) &&
+    (source === 'compositeAttribute' || target === 'compositeAttribute')
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export default function App() {
   return (
@@ -91,12 +133,22 @@ function Editor() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
+      // Key events can be targeted at `window` or `document`, which have no
+      // `closest`, so only inspect real elements before filtering fields.
+      const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+
+      // A modal owns the keyboard; do not delete or mutate the diagram behind it.
+      if (document.querySelector('.modal')) return;
 
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
 
+      if (mod && key === 'k') {
+        event.preventDefault();
+        useUi.getState().open('search');
+        return;
+      }
       if (mod && key === 's') {
         event.preventDefault();
         saveNow();
@@ -190,6 +242,15 @@ function Editor() {
     [addNode, screenToFlowPosition],
   );
 
+  const isValidConnection = useCallback((connection: Connection | AllEdge) => {
+    const current = useStore.getState().nodes;
+    const source = current.find((node) => node.id === connection.source);
+    const target = current.find((node) => node.id === connection.target);
+    if (!source || !target) return false;
+    if (source.id === target.id) return ENTITY_SHAPES.has(source.data.shape);
+    return canConnect(source.data.shape, target.data.shape);
+  }, []);
+
   return (
     <div className={`app${inspectorOpen ? '' : ' is-inspector-closed'}`}>
       <Toolbar
@@ -207,6 +268,7 @@ function Editor() {
           onNodesChange={handleNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          isValidConnection={isValidConnection}
           onNodeClick={(event) => {
             const target = event.target as HTMLElement | null;
             if (target?.closest('.react-flow__handle')) return;
@@ -271,6 +333,7 @@ function Editor() {
       </main>
 
       <Inspector open={inspectorOpen} />
+      <Dialogs />
     </div>
   );
 }

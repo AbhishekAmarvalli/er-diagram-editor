@@ -24,6 +24,14 @@ export type ErNodeData = {
   color?: string;
   attributes?: string;
   methods?: string;
+  /** Exact column type for an attribute node, e.g. `VARCHAR(80)`. */
+  columnType?: string;
+  /** Explicit FK target for a foreign-key attribute, e.g. `customers.id`. */
+  references?: string;
+  /** Imported or user-set nullability for an attribute column. */
+  notNull?: boolean;
+  /** Imported or user-set auto increment flag for an attribute column. */
+  autoIncrement?: boolean;
   [key: string]: unknown;
 };
 

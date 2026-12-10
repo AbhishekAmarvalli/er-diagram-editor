@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { generateMySql } from '../utils/mysql';
+import { buildSchema, renderMySql } from '../utils/mysql';
 
 type Props = { onClose: () => void };
 
@@ -17,7 +17,9 @@ function downloadSql(sql: string) {
 export default function SqlDialog({ onClose }: Props) {
   const nodes = useStore((state) => state.nodes);
   const edges = useStore((state) => state.edges);
-  const result = useMemo(() => generateMySql(nodes, edges), [nodes, edges]);
+  const schema = useMemo(() => buildSchema(nodes, edges), [nodes, edges]);
+  const [drop, setDrop] = useState(false);
+  const sql = useMemo(() => renderMySql(schema, { drop }), [schema, drop]);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -30,7 +32,7 @@ export default function SqlDialog({ onClose }: Props) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(result.sql);
+      await navigator.clipboard.writeText(sql);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -55,10 +57,11 @@ export default function SqlDialog({ onClose }: Props) {
         <header className="modal__header">
           <div>
             <h2 className="modal__title" id="sql-title">
-              Export MySQL
+              MySQL schema
             </h2>
             <p className="modal__subtitle">
-              Generated from the entities, attributes and relationships on the canvas.
+              Generated from entities, attributes, explicit column types, references and
+              relationship cardinality. Assumptions are listed below the preview.
             </p>
           </div>
           <button type="button" className="modal__close" onClick={onClose} aria-label="Close">
@@ -67,37 +70,59 @@ export default function SqlDialog({ onClose }: Props) {
         </header>
 
         <div className="sql__summary">
-          <span className="sql__chip">{result.tables} tables</span>
-          <span className="sql__chip">{result.foreignKeys} foreign keys</span>
-          {result.warnings.length > 0 && (
-            <span className="sql__chip sql__chip--warn">{result.warnings.length} notes</span>
+          <span className="sql__chip">{schema.tables.length} tables</span>
+          <span className="sql__chip">{schema.foreignKeys.length} foreign keys</span>
+          {schema.warnings.length > 0 && (
+            <span className="sql__chip sql__chip--warn">{schema.warnings.length} notes</span>
+          )}
+          {schema.assumptions.length > 0 && (
+            <span className="sql__chip">{schema.assumptions.length} assumptions</span>
           )}
         </div>
 
-        {result.tables === 0 && (
+        <label className="check sql__mode">
+          <input
+            type="checkbox"
+            checked={drop}
+            onChange={(event) => setDrop(event.target.checked)}
+          />
+          <span>
+            Drop existing tables first <strong>(destructive)</strong>
+          </span>
+        </label>
+
+        {schema.tables.length === 0 && (
           <p className="sql__empty">
             Add at least one entity to the canvas to generate tables. Attributes connected with
             dots become columns.
           </p>
         )}
 
-        {result.warnings.length > 0 && (
+        {schema.warnings.length > 0 && (
           <ul className="sql__notes">
-            {result.warnings.map((warning) => (
+            {schema.warnings.map((warning) => (
               <li key={warning}>{warning}</li>
             ))}
           </ul>
         )}
 
+        {schema.assumptions.length > 0 && (
+          <ul className="sql__notes sql__notes--assumptions">
+            {schema.assumptions.map((assumption) => (
+              <li key={assumption}>{assumption}</li>
+            ))}
+          </ul>
+        )}
+
         <pre className="sql__preview" tabIndex={0}>
-          {result.sql}
+          {sql}
         </pre>
 
         <footer className="modal__footer">
           <button type="button" className="button" onClick={() => void copy()}>
             {copied ? 'Copied ✓' : 'Copy SQL'}
           </button>
-          <button type="button" className="button" onClick={() => downloadSql(result.sql)}>
+          <button type="button" className="button" onClick={() => downloadSql(sql)}>
             Download .sql
           </button>
           <span className="modal__footer-spacer" />
