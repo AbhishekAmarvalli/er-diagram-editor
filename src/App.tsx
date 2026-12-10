@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import {
+  Background,
+  BackgroundVariant,
+  ConnectionMode,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type NodeTypes,
+  type EdgeTypes,
+  type OnNodesChange,
+} from '@xyflow/react';
+import type { AllEdge, AllNode, ErShape } from './types';
+import { useStore } from './store';
+import ErNode from './components/ErNode';
+import ErEdge from './components/ErEdge';
+import Palette from './components/Palette';
+import Inspector from './components/Inspector';
+import Toolbar from './components/Toolbar';
+import MultiSelectBar from './components/MultiSelectBar';
+import HelperLines from './components/HelperLines';
+import { computeSnap, type HelperLinesState } from './utils/helperLines';
+
+const nodeTypes = { erNode: ErNode } as NodeTypes;
+const edgeTypes = { erEdge: ErEdge } as EdgeTypes;
+
+export default function App() {
+  return (
+    <ReactFlowProvider>
+      <Editor />
+    </ReactFlowProvider>
+  );
+}
+
+function Editor() {
+  const nodes = useStore((state) => state.nodes);
+  const edges = useStore((state) => state.edges);
+  const onNodesChange = useStore((state) => state.onNodesChange);
+  const onEdgesChange = useStore((state) => state.onEdgesChange);
+  const onConnect = useStore((state) => state.onConnect);
+  const onViewportChange = useStore((state) => state.onViewportChange);
+  const addNode = useStore((state) => state.addNode);
+  const captureHistory = useStore((state) => state.captureHistory);
+  const deleteSelection = useStore((state) => state.deleteSelection);
+  const duplicateSelection = useStore((state) => state.duplicateSelection);
+  const copySelection = useStore((state) => state.copySelection);
+  const pasteClipboard = useStore((state) => state.pasteClipboard);
+  const undo = useStore((state) => state.undo);
+  const redo = useStore((state) => state.redo);
+
+  const { screenToFlowPosition } = useReactFlow<AllNode, AllEdge>();
+  const [helper, setHelper] = useState<HelperLinesState>({});
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+  );
+
+  const initialViewport = useRef(useStore.getState().viewport).current;
+  const initialRestored = useRef(useStore.getState().restoredViewport).current;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('er-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+
+      const mod = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+
+      if (mod && key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if (mod && key === 'y') {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (mod && key === 'd') {
+        event.preventDefault();
+        duplicateSelection();
+        return;
+      }
+      if (mod && key === 'c') {
+        event.preventDefault();
+        copySelection();
+        return;
+      }
+      if (mod && key === 'v') {
+        event.preventDefault();
+        pasteClipboard();
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        deleteSelection();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [undo, redo, duplicateSelection, copySelection, pasteClipboard, deleteSelection]);
+
+  // Snap the dragged node to nearby edges/centers of other nodes and surface
+  // the matching guide lines. React Flow sends one position change per frame.
+  const handleNodesChange = useCallback<OnNodesChange<AllNode>>(
+    (changes) => {
+      const current = useStore.getState().nodes;
+      const selectedCount = current.filter((node) => node.selected).length;
+      const helperRef: { value: HelperLinesState | null } = { value: null };
+
+      const adjusted = changes.map((change) => {
+        if (
+          change.type !== 'position' ||
+          !change.position ||
+          !change.dragging ||
+          selectedCount > 1
+        ) {
+          return change;
+        }
+        const node = current.find((item) => item.id === change.id);
+        if (!node) return change;
+        const width = node.measured?.width ?? 0;
+        const height = node.measured?.height ?? 0;
+        if (width <= 0 || height <= 0) return change;
+
+        const result = computeSnap(change.id, change.position, { width, height }, current);
+        helperRef.value = { vertical: result.vertical, horizontal: result.horizontal };
+        return { ...change, position: result.position };
+      });
+
+      onNodesChange(adjusted);
+      if (helperRef.value) setHelper(helperRef.value);
+    },
+    [onNodesChange],
+  );
+
+  const handleDragOver = useCallback((event: DragEvent) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }, []);
+
+  const handleDrop = useCallback(
+    (event: DragEvent) => {
+      event.preventDefault();
+      const kind =
+        event.dataTransfer.getData('application/x-erd-node') ||
+        event.dataTransfer.getData('text/plain');
+      if (!kind) return;
+      const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      addNode(kind as ErShape, position);
+    },
+    [addNode, screenToFlowPosition],
+  );
+
+  return (
+    <div className="app">
+      <Toolbar
+        theme={theme}
+        onToggleTheme={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
+      />
+      <Palette />
+
+      <main className="canvas" onDrop={handleDrop} onDragOver={handleDragOver}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          onNodeDragStart={captureHistory}
+          onNodeDragStop={() => setHelper({})}
+          onViewportChange={onViewportChange}
+          defaultViewport={initialViewport}
+          fitView={!initialRestored}
+          fitViewOptions={{ padding: 0.25 }}
+          minZoom={0.25}
+          maxZoom={2}
+          deleteKeyCode={null}
+          connectionMode={ConnectionMode.Loose}
+          connectOnClick
+          connectionRadius={40}
+          connectionLineStyle={{ stroke: 'var(--accent)', strokeWidth: 2 }}
+          defaultEdgeOptions={{ type: 'erEdge' }}
+          colorMode={theme}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
+          <Controls showInteractive={false} />
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor="#7c7cf0"
+            maskColor={theme === 'dark' ? 'rgba(12,12,16,0.72)' : 'rgba(244,244,248,0.72)'}
+          />
+        </ReactFlow>
+
+        <svg className="edge-defs" width="0" height="0" aria-hidden="true" focusable="false">
+          <defs>
+            <marker
+              id="erd-arrow"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--edge)" />
+            </marker>
+            <marker
+              id="erd-arrow-selected"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+        </svg>
+
+        <HelperLines {...helper} />
+        <MultiSelectBar />
+      </main>
+
+      <Inspector />
+    </div>
+  );
+}
