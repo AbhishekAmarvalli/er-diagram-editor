@@ -133,7 +133,7 @@ jobs:
           if (-not $binary) { throw 'No release executable found' }
           $zip = "ER-Diagram-Studio-${{ github.ref_name }}-portable.zip"
           Compress-Archive -Path $binary.FullName -DestinationPath $zip
-          gh release upload "${{ github.ref_name }}" $zip --clobber
+          gh release upload "${{ github.ref_name }}" $zip --clobber --repo "${{ github.repository }}"
 
       - name: Package macOS app bundle
         if: matrix.platform == 'macos-latest'
@@ -148,7 +148,7 @@ jobs:
           fi
           ZIP="ER-Diagram-Studio-${GITHUB_REF_NAME}-macOS-universal.app.zip"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
-          gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber
+          gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber --repo "$GITHUB_REPOSITORY"
 
   stable-links:
     name: Publish stable download names
@@ -203,4 +203,4 @@ jobs:
             echo "No stable-named assets to upload"
             exit 0
           fi
-          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
