@@ -33,6 +33,7 @@
 
 <p align="center">
   <a href="https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest"><img alt="latest release" src="https://img.shields.io/github/v/release/AbhishekAmarvalli/er-diagram-editor?color=0d9488"></a>
+  <a href="https://github.com/AbhishekAmarvalli/er-diagram-editor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AbhishekAmarvalli/er-diagram-editor/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="stack" src="https://img.shields.io/badge/stack-React%2019%20%2B%20React%20Flow%2012%20%2B%20Tauri%202-5b5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-1b1b22">
 </p>
@@ -122,10 +123,34 @@ cd er-diagram-editor
 npm install
 npm run dev            # browser at http://localhost:5173
 npm run build          # type-check + production bundle in dist/
+npm test               # unit tests (Vitest)
 npm run desktop:dev    # native window via Tauri (needs Rust)
 npm run desktop:build  # native installers for the current OS
 npm run icons          # regenerate every icon from docs/branding/app-icon.png
 ```
+
+## Tests
+
+```bash
+npm test          # 38 unit tests, no browser or database needed
+```
+
+The suite covers the parts where a mistake becomes wrong SQL or a lost diagram:
+
+- `src/utils/__tests__/cardinality.test.ts` — notation (`1`, `N`, `0..N`) and crow's-foot
+  markers map to the same cardinality, and typed text wins over the drawn marker
+- `src/utils/__tests__/mysql.test.ts` — table names, primary keys, declared foreign keys,
+  surrogate keys, junction tables for M:N, identifier quoting, and the guarantee that no
+  `DROP TABLE` is emitted unless you ask for it
+- `src/utils/__tests__/sqlImport.test.ts` — `CREATE TABLE` import, foreign-key edges, a full
+  import → export round trip, and malformed SQL
+- `src/utils/__tests__/document.test.ts` — save/load round trip, duplicate ids, dangling
+  edges dropped, unknown shapes kept as a safe default
+- `src/utils/__tests__/validate.test.ts` — issue counts, unnamed entities, invalid column
+  types, and every issue pointing at a node or edge that exists
+
+CI (`.github/workflows/ci.yml`) runs `npm ci`, the tests, and the type-checked production
+build on every push and pull request.
 
 ## Interface
 
