@@ -382,7 +382,7 @@ src/
     Dropdown.tsx             accessible toolbar menu primitive
     FileMenu.tsx             new/open/save/save as/export/close
     ToolsMenu.tsx            validation, logical view, search, layout, import
-    LogoMark.tsx             inline geometric ER mark
+    LogoMark.tsx             leopard tile used as the toolbar / window mark
     Inspector.tsx            element / connector property editor
     ProjectsDialog.tsx       recent files, rename, duplicate, delete
     ValidationDialog.tsx     diagram checks with coverage list
