@@ -11,6 +11,22 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest/download/ER-Diagram-Studio-Windows-Setup.exe">
+    <img alt="Download for Windows" src="https://img.shields.io/badge/%E2%AC%87%20Download-Windows%20installer-0d9488?style=for-the-badge&logo=windows&logoColor=white">
+  </a>
+  <a href="https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest/download/ER-Diagram-Studio-macOS.dmg">
+    <img alt="Download for macOS" src="https://img.shields.io/badge/%E2%AC%87%20Download-macOS-1d4ed8?style=for-the-badge&logo=apple&logoColor=white">
+  </a>
+  <a href="https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest/download/ER-Diagram-Studio-Linux.AppImage">
+    <img alt="Download for Linux" src="https://img.shields.io/badge/%E2%AC%87%20Download-Linux-d97706?style=for-the-badge&logo=linux&logoColor=white">
+  </a>
+</p>
+
+<p align="center">
+  <sub>Free · no account · latest release · portable builds and older versions below</sub>
+</p>
+
+<p align="center">
   Built with React 19, TypeScript, Vite, <code>@xyflow/react</code> and Zustand, packaged with Tauri 2
   for Windows, macOS and Linux.
 </p>
@@ -23,7 +39,7 @@
 
 ## Download
 
-Direct installers, always pointing at the newest release:
+**Latest release:** [v1.2.0](https://github.com/AbhishekAmarvalli/er-diagram-editor/releases/latest). Direct installers, always pointing at the newest build:
 
 | Platform | Installer | Portable build |
 | --- | --- | --- |
